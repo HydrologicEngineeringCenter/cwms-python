@@ -37,7 +37,6 @@ def init_session():
 def test_update_timeseries_groups(requests_mock):
     group_id = "USGS TS Data Acquisition"
     office_id = "CWMS"
-    replace_assigned_ts = True
     data = _TS_GROUP
 
     requests_mock.patch(
@@ -49,7 +48,6 @@ def test_update_timeseries_groups(requests_mock):
         data=data,
         group_id=group_id,
         office_id=office_id,
-        replace_assigned_ts=replace_assigned_ts,
     )
     assert requests_mock.called
     assert requests_mock.call_count == 1

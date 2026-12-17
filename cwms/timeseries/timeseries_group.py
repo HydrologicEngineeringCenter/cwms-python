@@ -282,7 +282,9 @@ def update_timeseries_groups(
     data: JSON,
     group_id: str,
     office_id: str,
-    replace_assigned_ts: Optional[bool] = False,
+    collection_patch_strategy: Optional[str] = None,
+    ignore_missing: Optional[bool] = None,
+    ignore_nulls: Optional[bool] = True,
 ) -> None:
     """
     Updates the timeseries groups with the provided group ID and office ID.
@@ -293,9 +295,15 @@ def update_timeseries_groups(
             The group id of the timeseries group to be updates
         office_id : str
             The ID of the office associated with the timeseries group.
-        replace_assigned_ts : bool, optional
-            Retained for compatibility. V2 only unassigns time series explicitly
-            listed in membership.unassign.
+        collection_patch_strategy : str, optional
+            Controls how membership.assign is applied. ``OVERWRITE`` replaces
+            the group's assignments with the provided list; ``MERGE`` adds or
+            updates only the listed assignments. If omitted, CDA's default is used.
+        ignore_missing : bool, optional
+            If true, do not fail when an assigned time series does not exist.
+            If omitted, CDA's default of false is used.
+        ignore_nulls : bool, optional
+            If true, null values in the request body are ignored. Defaults to true.
         data: JSON dictionary
             Timeseries data to be stored.
 
@@ -309,9 +317,11 @@ def update_timeseries_groups(
         raise ValueError("Cannot update a timeseries groups without an office id")
 
     endpoint = f"v2/timeseries/group/{office_id}/{group_id}"
-    params = {
-        "ignore-nulls": True,
-    }
+    params = {"ignore-nulls": ignore_nulls}
+    if ignore_missing is not None:
+        params["ignore-missing"] = ignore_missing
+    if collection_patch_strategy is not None:
+        params["collection-patch-strategy"] = collection_patch_strategy
 
     patch_data = data.copy()
     supplied_membership = patch_data.get("membership", {})
