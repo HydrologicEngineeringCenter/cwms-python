@@ -73,17 +73,25 @@ services:
       - cwms.dataapi.access.openid.altAuthUrl=http://localhost:${APP_PORT:-8082}
       - cwms.dataapi.access.openid.useAltWellKnown=true
       - cwms.dataapi.access.openid.issuer=http://localhost:${APP_PORT:-8082}/auth/realms/cwms
+      - ECS_CONTAINER_METADATA_URI_V4=${ECS_CONTAINER_METADATA_URI_V4:-local-dev}
     expose: [7000]
     healthcheck:
-      test: ["CMD", "/usr/bin/curl", "-I", "localhost:7000/cwms-data/offices/HEC"]
+      test:
+        - "CMD"
+        - "/usr/bin/wget"
+        - "-q"
+        - "127.0.0.1:7000/cwms-data/offices/HEC"
+        - "-O"
+        - "-"
       interval: 5s
       timeout: 1s
-      retries: 100
-      start_period: 2s
+      retries: 200
+      start_period: 5s
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.data-api.rule=PathPrefix(`/cwms-data`)"
+      - "traefik.http.routers.data-api.rule=PathPrefix(`/`)"
       - "traefik.http.routers.data-api.entryPoints=web"
+      - "traefik.http.services.data-api.loadbalancer.server.port=7000"
 
   auth:
     image: quay.io/keycloak/keycloak:26.5
