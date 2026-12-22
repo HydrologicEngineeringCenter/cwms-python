@@ -581,8 +581,8 @@ def timeseries_df_to_json(
 
     if version_date:
         if version_date.tzinfo is None:
-            # CDA needs an offset on the version date. Treat a naive value as
-            # UTC, the same way the date-time column is handled above.
+            # CDA needs an offset on the version date. A naive value is treated
+            # as UTC, as for the date-time column.
             version_date = version_date.replace(tzinfo=timezone.utc)
         version_date_iso = version_date.isoformat()
     else:

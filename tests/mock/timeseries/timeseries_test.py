@@ -175,7 +175,17 @@ def test_timeseries_df_to_json_naive_version_date_assumed_utc():
         version_date=pytz.timezone("US/Eastern").localize(datetime(2024, 8, 17, 8)),
     )
 
+    # store_multi_timeseries_df passes a pandas Timestamp
+    stamp = cwms.timeseries_df_to_json(
+        data=data,
+        ts_id=ts_id,
+        office_id="MVP",
+        units="ft",
+        version_date=pd.Timestamp("2024-08-17 12:00"),
+    )
+
     assert naive["version-date"] == "2024-08-17T12:00:00+00:00"
+    assert stamp["version-date"] == naive["version-date"]
     assert naive["version-date"] == aware["version-date"]
     # a version date that already has an offset is left alone
     assert eastern["version-date"] == "2024-08-17T08:00:00-04:00"
