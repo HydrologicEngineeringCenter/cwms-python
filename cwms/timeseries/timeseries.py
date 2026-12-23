@@ -549,7 +549,7 @@ def timeseries_df_to_json(
         units: str
             units of values to be stored (ie. ft, in, m, cfs....)
         version_date: datetime, optional, default is None
-            Version date of time series values to be posted.
+            Version date of time series values to be posted. A datetime without a timezone is treated as UTC.
 
     Returns:
         JSON.  Dates in JSON will be in UTC to be stored in
@@ -580,6 +580,10 @@ def timeseries_df_to_json(
     df["value"] = df["value"].astype(object).where(df["value"].notna(), other=None)
 
     if version_date:
+        if version_date.tzinfo is None:
+            # CDA needs an offset on the version date. A naive value is treated
+            # as UTC, as for the date-time column.
+            version_date = version_date.replace(tzinfo=timezone.utc)
         version_date_iso = version_date.isoformat()
     else:
         version_date_iso = None

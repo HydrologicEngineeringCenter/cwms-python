@@ -142,6 +142,55 @@ def test_timeseries_df_to_json():
     assert all(data == data2)
 
 
+def test_timeseries_df_to_json_naive_version_date_assumed_utc():
+    data = pd.DataFrame(
+        {
+            "date-time": pd.date_range(
+                start="2024-08-18", end="2024-08-18 01:00", freq="1h", tz="UTC"
+            ),
+            "value": 1,
+        }
+    )
+    ts_id = "TestLoc.Stage.Inst.1Hour.0.Testing"
+
+    naive = cwms.timeseries_df_to_json(
+        data=data,
+        ts_id=ts_id,
+        office_id="MVP",
+        units="ft",
+        version_date=datetime(2024, 8, 17, 12, 0, 0),
+    )
+    aware = cwms.timeseries_df_to_json(
+        data=data,
+        ts_id=ts_id,
+        office_id="MVP",
+        units="ft",
+        version_date=datetime(2024, 8, 17, 12, 0, 0, tzinfo=datetime_timezone.utc),
+    )
+    eastern = cwms.timeseries_df_to_json(
+        data=data,
+        ts_id=ts_id,
+        office_id="MVP",
+        units="ft",
+        version_date=pytz.timezone("US/Eastern").localize(datetime(2024, 8, 17, 8)),
+    )
+
+    # store_multi_timeseries_df passes a pandas Timestamp
+    stamp = cwms.timeseries_df_to_json(
+        data=data,
+        ts_id=ts_id,
+        office_id="MVP",
+        units="ft",
+        version_date=pd.Timestamp("2024-08-17 12:00"),
+    )
+
+    assert naive["version-date"] == "2024-08-17T12:00:00+00:00"
+    assert stamp["version-date"] == naive["version-date"]
+    assert naive["version-date"] == aware["version-date"]
+    # a version date that already has an offset is left alone
+    assert eastern["version-date"] == "2024-08-17T08:00:00-04:00"
+
+
 def test_get_timeseries_unversioned_default(requests_mock, monkeypatch):
     monkeypatch.setattr(
         timeseries,
