@@ -1,4 +1,6 @@
 import pytest
+from requests.adapters import HTTPAdapter
+from requests.exceptions import ConnectTimeout
 from requests.exceptions import RetryError as RequestsRetryError
 from urllib3.exceptions import MaxRetryError, ResponseError
 
@@ -37,6 +39,41 @@ def test_initialized_session_retains_concurrent_connections(
         assert "Connection pool is full" not in caplog.text
     finally:
         session.close()
+
+
+def _record_timeouts(monkeypatch):
+    """Replace the network call and return the timeouts it is given."""
+    timeouts = []
+
+    def send(self, request, timeout=None, **kwargs):
+        timeouts.append(timeout)
+        raise ConnectTimeout("API is down", request=request)
+
+    monkeypatch.setattr(HTTPAdapter, "send", send)
+    return timeouts
+
+
+@pytest.mark.parametrize("method", ["get", "post", "patch", "delete"])
+@pytest.mark.parametrize("api_root", [None, "http://example.com/cwms-data"])
+def test_requests_limit_connection_time(monkeypatch, method, api_root):
+    """An unreachable API must raise an error instead of appearing to hang."""
+    monkeypatch.setattr(cwms.api, "SESSION", SESSION)
+    timeouts = _record_timeouts(monkeypatch)
+    init_session(api_root=api_root)
+
+    kwargs = {"data": {}} if method in {"post", "patch"} else {}
+    with pytest.raises(ConnectTimeout):
+        getattr(cwms.api, method)("test-endpoint", **kwargs)
+
+    # Responses are not limited, because large requests can take minutes.
+    assert timeouts == [(10, None)]
+
+
+def test_request_timeout_overrides_default(monkeypatch):
+    timeouts = _record_timeouts(monkeypatch)
+    with pytest.raises(ConnectTimeout):
+        SESSION.get("test-endpoint", timeout=3)
+    assert timeouts == [3]
 
 
 def test_session_default():

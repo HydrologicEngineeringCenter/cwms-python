@@ -60,6 +60,10 @@ your workload. A `Connection pool is full, discarding connection` warning means
 an extra connection is being closed instead of retained, not that a response or
 its data was discarded. Check raised exceptions for actual request failures.
 
+Each attempt to connect is limited to 10 seconds. If the API stays unreachable
+after the retries, the call raises a `requests` exception such as
+`ConnectTimeout`. The time the API takes to respond is not limited.
+
 ### Errors and debugging
 
 Failed HTTP requests raise `cwms.api.ApiError`. Its message includes the HTTP

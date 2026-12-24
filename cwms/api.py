@@ -35,7 +35,7 @@ import logging
 from http import HTTPStatus
 from typing import Any, Optional, Union, cast
 
-from requests import Response, adapters
+from requests import PreparedRequest, Response, adapters
 from requests.exceptions import JSONDecodeError, RequestException
 from requests.exceptions import RetryError as RequestsRetryError
 from requests_toolbelt import sessions  # type: ignore
@@ -53,6 +53,38 @@ logger = logging.getLogger(__name__)
 # Specify whether LRTS will use new ID format
 USE_NEW_LRTS_IDS = False
 
+# Seconds to wait for each connection attempt. Without a limit, an unreachable host is
+# left to the operating system, which can take over two minutes per attempt.
+CONNECT_TIMEOUT = 10
+
+
+class _TimeoutAdapter(adapters.HTTPAdapter):
+    """Limit the time to connect for requests which do not set their own timeout.
+
+    The time to respond is not limited, because large requests can take minutes.
+    """
+
+    def send(
+        self,
+        request: PreparedRequest,
+        stream: bool = False,
+        timeout: Any = None,
+        verify: Any = True,
+        cert: Any = None,
+        proxies: Any = None,
+    ) -> Response:
+        if timeout is None:
+            timeout = (CONNECT_TIMEOUT, None)
+        return super().send(
+            request,
+            stream=stream,
+            timeout=timeout,
+            verify=verify,
+            cert=cert,
+            proxies=proxies,
+        )
+
+
 # Initialize a non-authenticated session with the default root URL and set default pool connections.
 
 retry_strategy = Retry(
@@ -69,7 +101,7 @@ retry_strategy = Retry(
     raise_on_status=False,
 )
 SESSION = sessions.BaseUrlSession(base_url=API_ROOT)
-adapter = adapters.HTTPAdapter(
+adapter = _TimeoutAdapter(
     pool_connections=100, pool_maxsize=100, max_retries=retry_strategy
 )
 SESSION.mount("https://", adapter)
@@ -227,7 +259,7 @@ def init_session(
         api_root = api_root.rstrip("/") + "/"
         logging.debug(f"Initializing root URL: api_root={api_root}")
         SESSION = sessions.BaseUrlSession(base_url=api_root)
-        adapter = adapters.HTTPAdapter(
+        adapter = _TimeoutAdapter(
             pool_connections=pool_connections,
             pool_maxsize=pool_connections,
             max_retries=retry_strategy,
