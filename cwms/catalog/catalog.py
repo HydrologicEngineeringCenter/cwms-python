@@ -8,7 +8,7 @@ from cwms.cwms_types import Data
 
 
 def get_locations_catalog(
-    office_id: str,
+    office_id: Optional[str] = None,
     page: Optional[str] = None,
     page_size: Optional[int] = 5000,
     unit_system: Optional[str] = None,
@@ -17,6 +17,7 @@ def get_locations_catalog(
     location_group_like: Optional[str] = None,
     bounding_office_like: Optional[str] = None,
     location_kind_like: Optional[str] = None,
+    search_text: Optional[str] = None,
 ) -> Data:
     """Retrieves filters for a locations catalog
 
@@ -32,7 +33,8 @@ def get_locations_catalog(
                 1. SI
                 2. EN
         office_id: string
-            The owning office of the timeseries group.
+            The owning office of the locations. Required unless search_text is given.
+            If omitted, all offices are searched.
         like: string
             The regex for matching against the id
         location_category_like: string
@@ -43,6 +45,11 @@ def get_locations_catalog(
             The regex for matching against the location bounding office
         location_kind_like: string
             Posix regular expression matching against the location kind. The location-kind is typically unset or one of the following: {"SITE", "EMBANKMENT", "OVERFLOW", "TURBINE", "STREAM", "PROJECT", "STREAMGAGE", "BASIN", "OUTLET", "LOCK", "GATE"}. Multiple kinds can be matched by using Regular Expression OR clauses. For example: "(SITE|STREAM)"
+        search_text: string
+            Case-insensitive text to find in the location metadata, such as the location
+            id, public name, long name, description, and nearest city. Matches whole words,
+            not parts of words. Supports the operators AND, OR, and NOT, and double quotes
+            around an exact phrase. CDA accepts at most 128 characters and 10 terms.
 
     Returns
     -------
@@ -50,8 +57,8 @@ def get_locations_catalog(
     """
 
     # CHECKS
-    if office_id is None:
-        raise ValueError("Retrieve locations catalog requires an office")
+    if office_id is None and search_text is None:
+        raise ValueError("Retrieve locations catalog requires an office or search text")
 
     dataset = "LOCATIONS"
     endpoint = f"catalog/{dataset}"
@@ -65,6 +72,7 @@ def get_locations_catalog(
         "location-group-like": location_group_like,
         "bounding-office-like": bounding_office_like,
         "location-kind-like": location_kind_like,
+        "search-text": search_text,
     }
 
     response = api.get_with_paging(
