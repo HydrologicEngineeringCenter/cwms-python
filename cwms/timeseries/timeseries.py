@@ -175,8 +175,13 @@ def get_multi_timeseries_df(
     for row in result_dict:
         temp_df = row["values"]
         temp_df = temp_df.assign(ts_id=row["ts_id"], units=row["unit"])
-        if "version_date" in row.keys():
-            temp_df = temp_df.assign(version_date=row["version_date"])
+        version = row["version_date"]
+        if not melted and pd.notna(version):
+            # Format once per series, before concatenating potentially different offsets.
+            if version.tzinfo is None:
+                version = version.tz_localize("UTC")
+            version = version.isoformat(sep=" ", timespec="seconds")
+        temp_df = temp_df.assign(version_date=version)
         temp_df.dropna(how="all", axis=1, inplace=True)
         data = pd.concat([data, temp_df], ignore_index=True)
 
@@ -184,12 +189,6 @@ def get_multi_timeseries_df(
         cols = ["ts_id", "units"]
         if "version_date" in data.columns:
             cols.append("version_date")
-            data["version_date"] = data["version_date"].dt.strftime(
-                "%Y-%m-%d %H:%M:%S%z"
-            )
-            data["version_date"] = (
-                data["version_date"].str[:-2] + ":" + data["version_date"].str[-2:]
-            )
             data.fillna({"version_date": ""}, inplace=True)
         data = data.pivot(index="date-time", columns=cols, values="value")
 

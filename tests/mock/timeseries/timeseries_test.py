@@ -492,6 +492,36 @@ def test_get_timeseries_group_default(requests_mock):
     ]
 
 
+@pytest.mark.parametrize(
+    "versions, expected",
+    [
+        (["2024-04-22 07:00:30"], ["2024-04-22 07:00:30+00:00"]),
+        (
+            ["2024-11-03 01:30:00-04:00", "2024-11-03 01:30:00-05:00"],
+            ["2024-11-03 01:30:00-04:00", "2024-11-03 01:30:00-05:00"],
+        ),
+    ],
+)
+def test_get_multi_timeseries_version_labels(requests_mock, versions, expected):
+    requests_mock.get(f"{_MOCK_ROOT}/timeseries", json=_VERS_TS_JSON)
+    ts_id = "TEST.Stage.Inst.1Hour.0.Forecast"
+    data = cwms.get_multi_timeseries_df(
+        [ts_id] + [f"{ts_id}:{version}" for version in versions], office_id="LRE"
+    )
+
+    assert sorted(data.columns.get_level_values("version_date")) == ["", *expected]
+
+
+def test_get_multi_timeseries_melted_keeps_timestamp(requests_mock):
+    requests_mock.get(f"{_MOCK_ROOT}/timeseries", json=_VERS_TS_JSON)
+    version = "2024-11-03 01:30:00-04:00"
+    data = cwms.get_multi_timeseries_df(
+        [f"TEST.Stage.Inst.1Hour.0.Forecast:{version}"], office_id="LRE", melted=True
+    )
+
+    assert data["version_date"].iloc[0] == pd.Timestamp(version)
+
+
 def test_get_multi_timeseries_default(requests_mock):
     requests_mock.get(
         f"{_MOCK_ROOT}"
